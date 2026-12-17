@@ -1,0 +1,13 @@
+{
+  "name": "十二格將棋解析盤",
+  "short_name": "將棋解析",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "background_color": "#eef1f0",
+  "theme_color": "#eef1f0",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
