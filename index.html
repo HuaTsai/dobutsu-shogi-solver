@@ -114,6 +114,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 .seg button { border: 0; background: transparent; padding: 6px 12px; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.seg button[disabled] { opacity: .45; cursor: default; }
 .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; }
 .btn:hover:not([disabled]) { border-color: var(--muted); }
 .btn[disabled] { opacity: .45; cursor: default; }
@@ -147,6 +148,61 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
   .mv { grid-template-columns: 6.6em 5.2em; }
   .mv .pv { grid-column: 1 / -1; }
 }
+[hidden] { display: none !important; }
+
+/* 手機橫放：整頁鎖在一個畫面內，左邊棋盤＋持駒、右邊操作與解析（走法清單在自己的框內捲動） */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root {
+    --cell: min((100vh - 128px) / var(--rows, 3), 11.5vw);
+    --cell: min((100dvh - 128px) / var(--rows, 3), 11.5vw);
+  }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    margin: 0; box-sizing: border-box; font-size: 13px; padding-block: 6px;
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+  header, .hint, .long { display: none; }
+  .wrap { max-width: none; height: 100%; gap: 0; }
+  .layout { flex-wrap: nowrap; gap: 10px; height: 100%; align-items: stretch; }
+  .boardcol { gap: 6px; margin: 0; justify-content: center; align-items: center; }
+  .sidecol { flex: 1 1 0; gap: 6px; min-height: 0; }
+
+  .hand { min-height: 36px; gap: 6px; align-self: stretch; }
+  .hand-label { width: auto; }
+  .hand-label b { font-size: 12px; white-space: nowrap; }
+  .hand-label { font-size: 0; }
+  .hand-slot { position: relative; gap: 3px; }
+  .hand-piece { width: 34px; height: 34px; }
+  .hand-piece .piece .glyph, .brush .piece .glyph { font-size: 13px; }
+  .hand-piece .piece .dot, .brush .piece .dot { width: 3px; height: 3px; }
+  .count { position: absolute; left: 22px; bottom: -4px; min-width: 0; padding: 0 3px; font-size: 10px; line-height: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; pointer-events: none; }
+  .steps { flex-direction: row; }
+  .step { width: 26px; height: 34px; }
+
+  .boardframe { grid-template-columns: 12px auto; grid-template-rows: auto 12px; gap: 2px; }
+  .ranks, .files { font-size: 10px; line-height: 12px; }
+  .cell { padding: 4px; }
+  .piece .dot { width: 5px; height: 5px; }
+
+  .panel { padding: 8px; gap: 6px; }
+  .row { gap: 6px; }
+  .seg button, .btn, select { padding: 4px 8px; font-size: 12px; }
+  .seg button { padding-inline: 7px; }
+  .palette { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+  .brushrow { gap: 4px; flex-wrap: nowrap; }
+  .brush { width: 34px; height: 34px; }
+  .brushrow .label { white-space: nowrap; }
+  .panel.analysis { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  .panel.analysis .label { display: none; }
+  .verdict { gap: 2px 10px; }
+  .verdict h2 { font-size: 15px; }
+  .meta { font-size: 11px; }
+  .moves { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 2px; }
+  .mv { padding: 4px 6px; }
+  details { font-size: 12px; line-height: 16px; }
+  details[open] ul { position: fixed; inset: 6px 6px 30px 6px; z-index: 10; margin: 0; padding: 12px 12px 12px 30px; overflow-y: auto; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; line-height: 1.6; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+}
 </style>
 
 <div class="wrap">
@@ -174,8 +230,8 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
             <button type="button" id="mode-edit" aria-pressed="false">擺盤</button>
           </div>
           <div class="seg" role="group" aria-label="輪到誰走">
-            <button type="button" id="turn-0" aria-pressed="true">▲ 先手走</button>
-            <button type="button" id="turn-1" aria-pressed="false">△ 後手走</button>
+            <button type="button" id="turn-0" aria-pressed="true">▲ 先手<span class="long">走</span></button>
+            <button type="button" id="turn-1" aria-pressed="false">△ 後手<span class="long">走</span></button>
           </div>
           <div class="seg" role="group" aria-label="棋盤大小">
             <button type="button" id="size-3" aria-pressed="true">3×4</button>
@@ -186,13 +242,14 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
         <p class="hint" id="hint"></p>
         <div class="row">
           <button type="button" class="btn" id="undo">上一步</button>
-          <button type="button" class="btn" id="reset">初始局面</button>
+          <button type="button" class="btn" id="reset">初始<span class="long">局面</span></button>
           <button type="button" class="btn" id="clear">只留雙王</button>
-          <button type="button" class="btn" id="flip">左右對調</button>
+          <button type="button" class="btn" id="flip"><span class="long">左右</span>對調</button>
+          <button type="button" class="btn" id="wipe" hidden>清空盤面</button>
         </div>
       </div>
 
-      <div class="panel" aria-live="polite">
+      <div class="panel analysis" aria-live="polite">
         <div class="row">
           <span class="label">思考時間</span>
           <select id="time">
@@ -290,11 +347,12 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
       else if (t) cnt[t]++;
     }
     for (var p = 0; p < 2; p++) for (t = 2; t <= 4; t++) cnt[t] += pos.hand[p * 6 + t];
-    if (k[0] !== 1 || k[1] !== 1) return '雙方各需要剛好一個王才能解析。';
-    if (pos.w === 4) return null;   // 4×4 的棋子數量不設限
-    if (cnt[2] > 2) return '「斜」最多 2 個（盤面加持駒），目前有 ' + cnt[2] + ' 個。';
-    if (cnt[3] > 2) return '「直」最多 2 個（盤面加持駒），目前有 ' + cnt[3] + ' 個。';
-    if (cnt[4] > 2) return '「兵」和「金」合計最多 2 個（盤面加持駒），目前有 ' + cnt[4] + ' 個。';
+    if (k[0] !== 1 || k[1] !== 1) return '雙方各需要剛好一個王。';
+    if (pos.w === 4) return null;   // 4×4 沒有固定的棋子組合，只要求雙王
+    // 3×4：棋子被吃只會變成持駒、不會消失，所以整副棋（盤面加持駒）一定要到齊
+    if (cnt[2] !== 2) return '「斜」要剛好 2 個（盤面加持駒），目前有 ' + cnt[2] + ' 個。';
+    if (cnt[3] !== 2) return '「直」要剛好 2 個（盤面加持駒），目前有 ' + cnt[3] + ' 個。';
+    if (cnt[4] !== 2) return '「兵」和「金」合計要剛好 2 個（盤面加持駒），目前有 ' + cnt[4] + ' 個。';
     return null;
   }
 
@@ -311,6 +369,7 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
   }
   function changed() {
     st.sel = null; st.hl = null;
+    if (validate(st.pos)) st.mode = 'edit';   // 棋子沒到齊就留在擺盤
     try { localStorage.setItem(STORE, JSON.stringify(st.pos)); } catch (e) {}
     render();
     analyze();
@@ -378,6 +437,7 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
     var W = st.pos.w, N = W * 4, rk = $('ranks');
     b.style.gridTemplateRows = 'repeat(' + W + ', var(--cell))';
     rk.style.gridTemplateRows = 'repeat(' + W + ', 1fr)';
+    document.documentElement.style.setProperty('--rows', W);
     rk.textContent = '';
     for (var f = 0; f < W; f++) rk.appendChild(el('span', null, 'abcd'[f]));
     for (var i = 0; i < N; i++) {
@@ -476,6 +536,8 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
     $('size-3').setAttribute('aria-pressed', st.pos.w === 3);
     $('size-4').setAttribute('aria-pressed', st.pos.w === 4);
     $('undo').disabled = st.history.length === 0;
+    $('wipe').hidden = st.mode !== 'edit';
+    $('mode-play').disabled = !!validate(st.pos);
     $('hint').textContent = st.mode === 'edit'
       ? '先選一個棋子，再點棋盤的格子放上去；再點一次同樣的棋子會拿掉。持駒用 + − 調整。'
       : '點自己的棋子再點目的地；點持駒再點空格可以打入。也可以直接點下方解析結果裡的走法。';
@@ -555,7 +617,7 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
       v.appendChild(el('span', 'meta', '按「上一步」可以退回去看其他走法'));
       return;
     }
-    if (err) { list.appendChild(el('p', 'error', err)); v.appendChild(el('h2', null, '無法解析這個局面')); return; }
+    if (err) { list.appendChild(el('p', 'error', err)); v.appendChild(el('h2', null, '棋子還沒到齊，不能走棋')); return; }
     var r = lastResult;
     if (!r) { v.appendChild(el('h2', null, '解析中…')); return; }
     if (r.moves.length === 0) {
@@ -587,7 +649,7 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
   }
 
   // ---------- 控制項 ----------
-  function setMode(m) { st.mode = m; st.sel = null; if (m === 'play') st.brush = null; render(); }
+  function setMode(m) { if (m === 'play' && validate(st.pos)) return; st.mode = m; st.sel = null; if (m === 'play') st.brush = null; render(); }
   $('mode-play').addEventListener('click', function () { setMode('play'); });
   $('mode-edit').addEventListener('click', function () { setMode('edit'); });
   function setTurn(p) {
@@ -614,6 +676,13 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
     st.over = null; st.last = null; st.mode = 'edit';
     changed();
   });
+  // 擺盤專用：盤面與持駒全部清掉（連王也拿掉），輪走方與棋盤大小不變
+  $('wipe').addEventListener('click', function () {
+    pushHistory();
+    st.pos = { w: st.pos.w, board: st.pos.board.map(function () { return 0; }), hand: [0,0,0,0,0,0,0,0,0,0,0,0], side: st.pos.side };
+    st.over = null; st.last = null;
+    changed();
+  });
   $('flip').addEventListener('click', function () {
     pushHistory();
     var b = [], h = [], i, n = st.pos.board.length;
@@ -635,6 +704,7 @@ details ul { margin: 8px 0 0; padding-left: 1.2em; }
   $('rerun').addEventListener('click', analyze);
   $('time').addEventListener('change', analyze);
 
+  if (validate(st.pos)) st.mode = 'edit';
   render();
   analyze();
 })();
